@@ -37,6 +37,15 @@ export function computeMetrics(stays: ReportStay[], unitCount: number, from: str
   let cancellations = 0;
   let stayLengths = 0;
   for (const stay of stays) {
+    // Day-use stays (check-out on the check-in date) sell no night: their whole amount falls on their day.
+    if (stay.checkIn === stay.checkOut) {
+      if (stay.checkIn < from || stay.checkIn >= to) continue;
+      if (stay.status === "CANCELLED" || stay.status === "NO_SHOW") { cancellations += 1; continue; }
+      if (!countsAsSold(stay.status)) continue;
+      reservations += 1;
+      roomRevenueMinor += stay.totalMinor;
+      continue;
+    }
     const inRange = overlapNights(stay.checkIn, stay.checkOut, from, to);
     if (stay.status === "CANCELLED" || stay.status === "NO_SHOW") {
       if (inRange) cancellations += 1;

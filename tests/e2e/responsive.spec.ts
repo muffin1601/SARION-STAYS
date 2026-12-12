@@ -2,6 +2,6 @@ import { expect, test } from "@playwright/test";
 
 test("login renders official branding and accessible form",async({page})=>{await page.goto("/login");await expect(page.getByRole("heading",{name:"Welcome back"})).toBeVisible();await expect(page.getByAltText("Sarion Stays")).toBeVisible();await expect(page.getByLabel("Email address")).toBeVisible()});
 test("dashboard is protected or renders setup mode without overflow",async({page})=>{await page.goto("/dashboard");if(new URL(page.url()).pathname==="/login")await expect(page.getByRole("heading",{name:"Welcome back"})).toBeVisible();else await expect(page.getByRole("heading",{name:/^Good (morning|afternoon|evening)$/})).toBeVisible();const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth);expect(overflow).toBe(false)});
-// Housekeeping is switched off in config/features.ts, so the proxy sends it to the dashboard (or sign-in).
-test("switched-off modules are unreachable by URL",async({page})=>{await page.goto("/housekeeping");expect(["/login","/dashboard"]).toContain(new URL(page.url()).pathname)});
+// Reports are switched off in config/features.ts, so the proxy sends them to the dashboard (or sign-in).
+test("switched-off modules are unreachable by URL",async({page})=>{await page.goto("/reports");expect(["/login","/dashboard"]).toContain(new URL(page.url()).pathname)});
 test("calendar is protected or renders the calendar",async({page})=>{await page.goto("/calendar");if(new URL(page.url()).pathname==="/login")await expect(page.getByRole("heading",{name:"Welcome back"})).toBeVisible();else await expect(page.getByRole("heading",{name:"Calendar",exact:true})).toBeVisible();});

@@ -6,7 +6,7 @@ import { Menu } from "lucide-react";
 import { navigation } from "@/config/navigation";
 import { useShell } from "./app-shell";
 
-const extraTitles: Record<string, string> = { "/search": "Search", "/menu": "All sections" };
+const extraTitles: Record<string, string> = { "/search": "Search", "/menu": "All sections", "/properties": "Settings" };
 
 export function MenuToggle() {
   const { drawerOpen, setDrawerOpen } = useShell();
@@ -17,7 +17,7 @@ export function MenuToggle() {
 export function TopbarTitle() {
   const pathname = usePathname();
   const item = navigation.find((entry) => pathname === entry.href || pathname.startsWith(`${entry.href}/`));
-  const title = item?.label ?? extraTitles[pathname] ?? "";
+  const title = item?.label ?? extraTitles[pathname] ?? (pathname.startsWith("/properties") ? "Settings" : "");
   if (!title) return null;
   return <span className="topbar-title"><strong>{title}</strong><small>{item?.group ?? "Sarion Stays"}</small></span>;
 }

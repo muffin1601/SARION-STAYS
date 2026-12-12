@@ -16,7 +16,7 @@ const actionMeta: Record<ReservationAction, { label: string; icon: typeof LogIn;
   check_in: { label: "Check in", icon: LogIn, variant: "button-primary" },
   check_out: { label: "Check out", icon: LogOut, variant: "button-primary" },
   no_show: { label: "Mark no-show", icon: UserX, variant: "button-secondary" },
-  cancel: { label: "Cancel reservation", icon: Ban, variant: "button-danger" },
+  cancel: { label: "Cancel booking", icon: Ban, variant: "button-danger" },
 };
 
 export function ReservationStatusActions({ id, status, today, checkIn, checkOut }: { id: string; status: ReservationStatusValue; today: string; checkIn: string; checkOut: string }) {
@@ -31,7 +31,7 @@ export function ReservationStatusActions({ id, status, today, checkIn, checkOut 
   };
   return <div className="inline-form">
     <div className="action-bar">{actions.map((action) => { const meta = actionMeta[action]; const Icon = meta.icon; return <button key={action} type="button" className={`button ${meta.variant}`} disabled={pending} onClick={() => (action === "cancel" ? setCancelling(true) : go(action))}><Icon size={16} />{meta.label}</button>; })}</div>
-    {cancelling ? <form className="inline-form" onSubmit={(event) => { event.preventDefault(); const reason = String(new FormData(event.currentTarget).get("reason") || ""); go("cancel", reason); }}><div className="field"><label htmlFor="cancel-reason">Cancellation reason</label><input id="cancel-reason" name="reason" required minLength={2} maxLength={240} placeholder="Guest changed plans" /></div><div className="inline-actions"><button type="button" className="button button-secondary button-sm" onClick={() => setCancelling(false)}>Keep reservation</button><button className="button button-danger button-sm" disabled={pending}>Confirm cancellation</button></div></form> : null}
+    {cancelling ? <form className="inline-form" onSubmit={(event) => { event.preventDefault(); const reason = String(new FormData(event.currentTarget).get("reason") || ""); go("cancel", reason); }}><div className="field"><label htmlFor="cancel-reason">Cancellation reason</label><input id="cancel-reason" name="reason" required minLength={2} maxLength={240} placeholder="Guest changed plans" /></div><div className="inline-actions"><button type="button" className="button button-secondary button-sm" onClick={() => setCancelling(false)}>Keep booking</button><button className="button button-danger button-sm" disabled={pending}>Confirm cancellation</button></div></form> : null}
     <Toast message={message} />
   </div>;
 }
@@ -43,12 +43,12 @@ export function PaymentPanel({ reservationId, currency, totalMinor, paidMinor, b
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<"payment" | "refund">("payment");
   return <section className="card panel">
-    <div className="panel-head"><div><h2>Payments</h2><p>Record money received or refunded. Voided entries are kept for audit.</p></div>{canWrite && !open ? <button type="button" className="button button-secondary button-sm" onClick={() => setOpen(true)}><Plus size={14} />Record</button> : null}</div>
-    <div className="money-summary"><div><span>Total</span><strong>{formatMoney(totalMinor, currency)}</strong></div><div><span>Paid (net)</span><strong className="positive-text">{formatMoney(paidMinor, currency)}</strong></div><div><span>{balanceMinor < 0 ? "Credit due to guest" : "Balance"}</span><strong className={balanceMinor > 0 ? "danger-text" : undefined}>{formatMoney(Math.abs(balanceMinor), currency)}</strong></div></div>
+    <div className="panel-head"><div><h2>Payments</h2><p>Every amount received for this booking. Mistakes are voided, never deleted.</p></div>{canWrite && !open ? <button type="button" className={`button button-sm ${balanceMinor > 0 ? "button-primary" : "button-secondary"}`} onClick={() => { setKind("payment"); setOpen(true); }}><Plus size={14} />Add payment</button> : null}</div>
+    <div className="money-summary"><div><span>Booking amount</span><strong>{formatMoney(totalMinor, currency)}</strong></div><div><span>Received</span><strong className="positive-text">{formatMoney(paidMinor, currency)}</strong></div><div><span>{balanceMinor < 0 ? "Credit due to guest" : "Remaining"}</span><strong className={balanceMinor > 0 ? "danger-text" : undefined}>{formatMoney(Math.abs(balanceMinor), currency)}</strong></div></div>
     {open ? <form className="inline-form spaced" onSubmit={(event) => { event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget)); run(() => recordPayment({ ...data, reservationId }), () => setOpen(false)); }}>
       <div className="form-grid">
         <div className="field"><label htmlFor="kind">Type</label><select id="kind" name="kind" value={kind} onChange={(event) => setKind(event.target.value as "payment" | "refund")}><option value="payment">Payment received</option><option value="refund">Refund issued</option></select></div>
-        <div className="field"><label htmlFor="amount">Amount ({currency})</label><input id="amount" name="amount" type="number" min="0.01" step="0.01" required defaultValue={kind === "payment" && balanceMinor > 0 ? (balanceMinor / 100).toFixed(2) : ""} key={kind} /></div>
+        <div className="field"><label htmlFor="amount">Amount ({currency})</label><input id="amount" name="amount" type="number" inputMode="decimal" min="0.01" step="0.01" required max={kind === "payment" && balanceMinor > 0 ? (balanceMinor / 100).toFixed(2) : kind === "refund" ? (paidMinor / 100).toFixed(2) : undefined} defaultValue={kind === "payment" && balanceMinor > 0 ? (balanceMinor / 100).toFixed(2) : ""} key={kind} /></div>
         <div className="field"><label htmlFor="method">Method</label><select id="method" name="method" defaultValue="upi">{Object.entries(paymentMethods).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
         <div className="field"><label htmlFor="paidOn">Date</label><input id="paidOn" name="paidOn" type="date" required defaultValue={today} max={today} /></div>
         <div className="field"><label htmlFor="reference">Reference (optional)</label><input id="reference" name="reference" maxLength={120} placeholder="UTR / transaction id" /></div>

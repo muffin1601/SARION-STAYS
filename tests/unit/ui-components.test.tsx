@@ -95,9 +95,12 @@ describe("table enhancer", () => {
 
 describe("switched-off sections", () => {
   it("blocks pages and APIs of disabled sections only", () => {
-    expect(isPathDisabled("/payments")).toBe(true);
-    expect(isPathDisabled("/reservations/new")).toBe(true);
-    expect(isPathDisabled("/api/payments/export")).toBe(true);
+    expect(isPathDisabled("/enquiries")).toBe(true);
+    expect(isPathDisabled("/reports")).toBe(true);
+    expect(isPathDisabled("/api/reports/export")).toBe(true);
+    expect(isPathDisabled("/payments")).toBe(false);
+    expect(isPathDisabled("/reservations/new")).toBe(false);
+    expect(isPathDisabled("/housekeeping")).toBe(false);
     expect(isPathDisabled("/guests")).toBe(false);
     expect(isPathDisabled("/api/guests/export")).toBe(false);
     expect(isPathDisabled("/api/calendar/export/abc")).toBe(false);

@@ -34,6 +34,7 @@
     "@tanstack/react-table": "latest",
     "clsx": "latest",
     "date-fns": "latest",
+    "exceljs": "^4.4.0",
     "ical.js": "^2.2.1",
     "lucide-react": "latest",
     "next": "16.5.1",

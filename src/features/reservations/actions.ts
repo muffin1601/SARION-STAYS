@@ -31,7 +31,9 @@ export async function changeReservationStatus(input: unknown): Promise<ActionRes
   return result;
 }
 
-const availabilitySchema = z.object({ propertyId: z.string().uuid(), unitId: z.string().uuid(), checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), excludeReservationId: z.string().uuid().optional() }).refine((value) => value.checkOut > value.checkIn);
+const time = z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")).transform((value) => value || undefined);
+const availabilitySchema = z.object({ propertyId: z.string().uuid(), unitId: z.string().uuid(), stayType: z.enum(["overnight", "day_use"]).default("overnight"), checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), arrivalTime: time, departureTime: time, excludeReservationId: z.string().uuid().optional() })
+  .refine((value) => (value.stayType === "day_use" ? value.checkOut === value.checkIn : value.checkOut > value.checkIn));
 
 export async function checkAvailability(input: unknown) {
   const parsed = availabilitySchema.safeParse(input);

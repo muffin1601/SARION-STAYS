@@ -57,3 +57,10 @@ export async function assertPropertyInScope(context: ScopedContext, propertyId: 
   }
   return property;
 }
+
+/** Full data exports carry every guest's details, so only the owner may download them. */
+export async function requireOwnerExport(permission: Permission) {
+  const context = await requireScopedAccess(permission);
+  if (context.role !== "OWNER") throw new Error("Only the owner can download exports: permission denied.");
+  return context;
+}

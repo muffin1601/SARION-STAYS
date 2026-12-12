@@ -13,7 +13,7 @@ export async function getReportForUser(input: { from: string; to: string; proper
   const scope = { organisationId: context.organisationId, ...propertyFilter(context), ...(input.propertyId ? { AND: [{ propertyId: input.propertyId }] } : {}) };
   const [properties, reservations, payments, settings] = await Promise.all([
     listPropertyOptions(context),
-    prisma.reservation.findMany({ where: { ...scope, checkIn: { lt: dateOnly(input.to) }, checkOut: { gt: dateOnly(input.from) } }, select: { propertyId: true, unitId: true, source: true, status: true, checkIn: true, checkOut: true, totalAmount: true, currency: true }, take: 20_000 }),
+    prisma.reservation.findMany({ where: { ...scope, checkIn: { lt: dateOnly(input.to) }, OR: [{ checkOut: { gt: dateOnly(input.from) } }, { checkIn: { gte: dateOnly(input.from) } }] }, select: { propertyId: true, unitId: true, source: true, status: true, checkIn: true, checkOut: true, totalAmount: true, currency: true }, take: 20_000 }),
     prisma.payment.groupBy({ by: ["method", "kind", "currency"], where: { ...scope, status: "RECORDED", paidOn: { gte: dateOnly(input.from), lt: dateOnly(input.to) } }, orderBy: { method: "asc" }, _sum: { amount: true } }),
     getOrganisationTimezone(context.organisationId),
   ]);

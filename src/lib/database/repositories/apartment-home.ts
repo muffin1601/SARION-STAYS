@@ -2,124 +2,93 @@ import "server-only";
 
 import { roleHasPermission } from "@/lib/auth/access-policy";
 import { getPrisma } from "@/lib/prisma/client";
-import { addDays, addMonths, dateOnly, nightsBetween, startOfMonth, toIsoDate, todayInZone } from "@/lib/operations/dates";
-import { balanceMinor, netCollectedMinor } from "@/lib/operations/money";
-import { reservationSources } from "@/lib/operations/reservations";
+import { addDays, dateOnly, toIsoDate, todayInZone } from "@/lib/operations/dates";
+import { netCollectedMinor, toMinor } from "@/lib/operations/money";
+import { paymentStatus } from "@/lib/operations/stays";
 import { getOrganisationTimezone, propertyFilter, requireScopedAccess } from "./scope";
 
 /**
- * The home screen for a one-apartment host: what is happening at the apartment
- * today, what is coming up, and this month's nights and money. Every figure
- * comes from the same records the calendar, bookings and earnings pages show.
+ * The dashboard for a one-apartment host: who arrives, leaves, stays and visits today, who still owes money,
+ * what is coming up and which of the next two weeks are free. Every figure comes from the same records the
+ * bookings, payments and calendar pages show.
  */
-export type StayKind = "booking" | "portal" | "blocked";
-export type Stay = { id: string; kind: StayKind; title: string; detail: string; startsOn: string; endsOn: string; nights: number; href: string; phone?: string | null };
-
-const UPCOMING_DAYS = 60;
 const ACTIVE = ["TENTATIVE", "CONFIRMED", "CHECKED_IN"] as const;
+const STRIP_DAYS = 14;
+const time = (value: Date | null) => (value ? value.toISOString().slice(11, 16) : null);
+
+export type HomeStay = { id: string; guest: string; phone: string | null; stayType: string; status: string; checkIn: string; checkOut: string; arrivalTime: string | null; departureTime: string | null; guests: number; totalMinor: number; balanceMinor: number; paymentStatus: "paid" | "partial" | "pending" };
+export type StripDay = { date: string; state: "free" | "booked" | "portal" | "blocked"; label: string | null; visits: number };
 
 export async function getApartmentHomeForUser() {
   const context = await requireScopedAccess("properties.read");
   const can = (permission: Parameters<typeof roleHasPermission>[1]) => roleHasPermission(context.role, permission);
   const { timezone } = await getOrganisationTimezone(context.organisationId);
   const today = todayInZone(timezone);
-  const monthStart = startOfMonth(today);
-  const monthEnd = addMonths(monthStart, 1);
-  const horizon = addDays(today, UPCOMING_DAYS);
-  const windowStart = monthStart < today ? monthStart : today;
-  const windowEnd = monthEnd > horizon ? monthEnd : horizon;
+  const day = dateOnly(today);
+  const stripEnd = addDays(today, STRIP_DAYS);
   const prisma = getPrisma();
   const scope = { organisationId: context.organisationId, ...propertyFilter(context) };
-  const overlaps = { startsOn: { lt: dateOnly(windowEnd) }, endsOn: { gt: dateOnly(windowStart) } };
+  const canSeeBookings = can("reservations.read");
 
-  const [property, reservations, events, blocks, feeds, payments, owed, guests] = await Promise.all([
-    prisma.property.findFirst({
-      where: { organisationId: context.organisationId, status: { not: "ARCHIVED" }, ...(context.propertyIds ? { id: { in: context.propertyIds } } : {}) },
-      select: { id: true, name: true, city: true, currency: true, defaultCheckIn: true, defaultCheckOut: true },
-      orderBy: { createdAt: "asc" },
-    }),
-    can("reservations.read") ? prisma.reservation.findMany({
-      where: { ...scope, status: { in: [...ACTIVE] }, checkOut: { gte: dateOnly(today) }, checkIn: { lt: dateOnly(horizon) } },
-      select: { id: true, reference: true, status: true, source: true, checkIn: true, checkOut: true, adults: true, children: true, guest: { select: { fullName: true, phone: true } } },
-      orderBy: { checkIn: "asc" }, take: 100,
+  const [property, stays, events, blocks, feeds, owed, upcomingCount, housekeeping] = await Promise.all([
+    prisma.property.findFirst({ where: { organisationId: context.organisationId, status: { not: "ARCHIVED" }, ...(context.propertyIds ? { id: { in: context.propertyIds } } : {}) }, select: { id: true, name: true, currency: true, defaultCheckIn: true, defaultCheckOut: true }, orderBy: { createdAt: "asc" } }),
+    // Everything touching today, plus arrivals in the next 30 days.
+    canSeeBookings ? prisma.reservation.findMany({
+      where: { ...scope, status: { in: [...ACTIVE, "CHECKED_OUT"] }, checkOut: { gte: day }, checkIn: { lte: dateOnly(addDays(today, 30)) } },
+      orderBy: [{ checkIn: "asc" }, { arrivalTime: "asc" }], take: 200,
+      select: { id: true, status: true, stayType: true, checkIn: true, checkOut: true, arrivalTime: true, departureTime: true, adults: true, children: true, totalAmount: true, guest: { select: { fullName: true, phone: true } }, payments: { select: { kind: true, status: true, amount: true } } },
     }) : Promise.resolve([]),
-    prisma.calendarEvent.findMany({
-      where: { ...scope, ...overlaps, status: { in: ["CONFIRMED", "TENTATIVE"] } },
-      select: { id: true, source: true, summary: true, startsOn: true, endsOn: true, icalFeed: { select: { providerName: true } } },
-      orderBy: { startsOn: "asc" }, take: 500,
-    }),
-    prisma.availabilityBlock.findMany({
-      where: { ...scope, ...overlaps, status: "ACTIVE" },
-      select: { id: true, reason: true, startsOn: true, endsOn: true },
-      orderBy: { startsOn: "asc" }, take: 500,
-    }),
-    prisma.icalFeed.findMany({ where: { ...scope, enabled: true }, select: { providerName: true, syncStatus: true, lastSuccessfulAt: true }, take: 50 }),
-    can("payments.read") ? prisma.payment.findMany({
-      where: { ...scope, paidOn: { gte: dateOnly(monthStart), lt: dateOnly(monthEnd) } },
-      select: { kind: true, status: true, amount: true }, take: 2000,
-    }) : Promise.resolve(null),
+    prisma.calendarEvent.findMany({ where: { ...scope, status: { in: ["CONFIRMED", "TENTATIVE"] }, startsOn: { lt: dateOnly(stripEnd) }, endsOn: { gt: day } }, select: { source: true, startsOn: true, endsOn: true, icalFeed: { select: { providerName: true } }, reservation: { select: { guest: { select: { fullName: true } } } } }, take: 200 }),
+    prisma.availabilityBlock.findMany({ where: { ...scope, status: "ACTIVE", startsOn: { lt: dateOnly(stripEnd) }, endsOn: { gt: day } }, select: { reason: true, startsOn: true, endsOn: true }, take: 100 }),
+    prisma.icalFeed.findMany({ where: { ...scope, enabled: true }, select: { providerName: true, syncStatus: true }, take: 20 }),
     can("payments.read") ? prisma.reservation.findMany({
-      where: { ...scope, status: { in: ["CONFIRMED", "CHECKED_IN", "CHECKED_OUT"] }, totalAmount: { gt: 0 } },
-      select: { totalAmount: true, payments: { select: { kind: true, status: true, amount: true } } }, take: 2000,
+      where: { ...scope, status: { in: [...ACTIVE, "CHECKED_OUT"] }, totalAmount: { gt: 0 } }, orderBy: { checkIn: "asc" }, take: 2000,
+      select: { id: true, status: true, stayType: true, checkIn: true, checkOut: true, arrivalTime: true, departureTime: true, adults: true, children: true, totalAmount: true, guest: { select: { fullName: true, phone: true } }, payments: { select: { kind: true, status: true, amount: true } } },
     }) : Promise.resolve(null),
-    prisma.guest.count({ where: { organisationId: context.organisationId } }).catch(() => null),
+    canSeeBookings ? prisma.reservation.count({ where: { ...scope, status: { in: [...ACTIVE] }, checkOut: { gte: day } } }) : Promise.resolve(0),
+    can("housekeeping.read") ? prisma.housekeepingTask.count({ where: { ...scope, status: { in: ["PENDING", "IN_PROGRESS"] }, scheduledOn: { lte: day } } }) : Promise.resolve(0),
   ]);
 
-  const iso = (value: Date) => toIsoDate(value);
-  const bookings: Stay[] = reservations.map((row) => {
-    const guestCount = row.adults + row.children;
-    return {
-      id: row.id, kind: "booking", title: row.guest.fullName, phone: row.guest.phone,
-      detail: `${reservationSources[row.source] ?? row.source} · ${guestCount} guest${guestCount === 1 ? "" : "s"}${row.status === "TENTATIVE" ? " · on hold" : ""}`,
-      startsOn: iso(row.checkIn), endsOn: iso(row.checkOut), nights: nightsBetween(iso(row.checkIn), iso(row.checkOut)), href: `/reservations/${row.id}`,
-    };
-  });
-  // A portal booking that has also been recorded as a booking here is shown once, as the booking.
-  const coveredByBooking = (startsOn: string, endsOn: string) => bookings.some((booking) => booking.startsOn < endsOn && startsOn < booking.endsOn);
-  const portal: Stay[] = events
-    .filter((event) => event.source === "EXTERNAL")
-    .map((event) => ({ event, startsOn: iso(event.startsOn), endsOn: iso(event.endsOn) }))
-    .filter(({ startsOn, endsOn }) => endsOn > today && startsOn < horizon && !coveredByBooking(startsOn, endsOn))
-    .map(({ event, startsOn, endsOn }) => {
-      const provider = event.icalFeed?.providerName ?? "a portal";
-      return { id: event.id, kind: "portal" as const, title: `Booked on ${provider}`, detail: event.summary && !/^(reserved|not available|blocked)$/i.test(event.summary.trim()) ? event.summary : "Guest details are on the portal", startsOn, endsOn, nights: nightsBetween(startsOn, endsOn), href: "/calendar" };
-    });
-  const closed: Stay[] = blocks
-    .map((block) => ({ block, startsOn: iso(block.startsOn), endsOn: iso(block.endsOn) }))
-    .filter(({ startsOn, endsOn }) => endsOn > today && startsOn < horizon)
-    .map(({ block, startsOn, endsOn }) => ({ id: block.id, kind: "blocked" as const, title: "Blocked by you", detail: block.reason, startsOn, endsOn, nights: nightsBetween(startsOn, endsOn), href: "/calendar" }));
-
-  const timeline = [...bookings.filter((stay) => stay.endsOn > today), ...portal, ...closed].sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.kind.localeCompare(b.kind));
-  const current = timeline.find((stay) => stay.startsOn <= today && today < stay.endsOn) ?? null;
-  const next = timeline.find((stay) => stay.startsOn > today && stay.kind !== "blocked") ?? null;
-  const leavingToday = bookings.find((stay) => stay.endsOn === today) ?? null;
-  const arrivingToday = timeline.find((stay) => stay.startsOn === today && stay.kind !== "blocked") ?? null;
-
-  // This month, night by night. Bookings and portal stays both count as booked; overlaps count once.
-  const booked = new Set<string>();
-  const blocked = new Set<string>();
-  const mark = (target: Set<string>, startsOn: string, endsOn: string) => {
-    for (let day = startsOn < monthStart ? monthStart : startsOn; day < endsOn && day < monthEnd; day = addDays(day, 1)) target.add(day);
+  type Row = (typeof stays)[number];
+  const shape = (row: Row): HomeStay => {
+    const totalMinor = toMinor(row.totalAmount);
+    const paidMinor = netCollectedMinor(row.payments);
+    return { id: row.id, guest: row.guest.fullName, phone: row.guest.phone, stayType: row.stayType, status: row.status.toLowerCase(), checkIn: toIsoDate(row.checkIn), checkOut: toIsoDate(row.checkOut), arrivalTime: time(row.arrivalTime), departureTime: time(row.departureTime), guests: row.adults + row.children, totalMinor, balanceMinor: totalMinor - paidMinor, paymentStatus: paymentStatus(totalMinor, paidMinor) };
   };
-  for (const event of events) mark(booked, iso(event.startsOn), iso(event.endsOn));
-  for (const block of blocks) mark(blocked, iso(block.startsOn), iso(block.endsOn));
-  for (const day of booked) blocked.delete(day);
-  const daysInMonth = nightsBetween(monthStart, monthEnd);
-  const openNights = daysInMonth - blocked.size;
+  const all = stays.map(shape);
+  const overnight = all.filter((stay) => stay.stayType !== "day_use");
+  const live = (stay: HomeStay) => stay.status !== "checked_out";
+  const arrivals = overnight.filter((stay) => stay.checkIn === today && live(stay));
+  const departures = overnight.filter((stay) => stay.checkOut === today);
+  const staying = overnight.filter((stay) => stay.checkIn < today && stay.checkOut > today && live(stay));
+  const dayUse = all.filter((stay) => stay.stayType === "day_use" && stay.checkIn === today);
+  const upcoming = all.filter((stay) => stay.checkIn > today && live(stay)).slice(0, 6);
+
+  const owing = owed ? owed.map((row) => shape(row as Row)).filter((stay) => stay.balanceMinor > 0) : null;
+
+  // The next 14 nights, each with what holds it. A block outranks a booking outranks a portal closure.
+  const strip: StripDay[] = [];
+  for (let date = today; date < stripEnd; date = addDays(date, 1)) {
+    const block = blocks.find((row) => toIsoDate(row.startsOn) <= date && date < toIsoDate(row.endsOn));
+    const own = events.find((row) => row.source === "INTERNAL" && toIsoDate(row.startsOn) <= date && date < toIsoDate(row.endsOn));
+    const portal = events.find((row) => row.source === "EXTERNAL" && toIsoDate(row.startsOn) <= date && date < toIsoDate(row.endsOn));
+    const visits = all.filter((stay) => stay.stayType === "day_use" && stay.checkIn === date).length;
+    strip.push(block ? { date, state: "blocked", label: block.reason, visits }
+      : own ? { date, state: "booked", label: own.reservation?.guest.fullName ?? "Booked", visits }
+        : portal ? { date, state: "portal", label: portal.icalFeed?.providerName ?? "Portal", visits }
+          : { date, state: "free", label: null, visits });
+  }
 
   return {
     today,
-    property: property ? { id: property.id, name: property.name, city: property.city, currency: property.currency, checkIn: property.defaultCheckIn.toISOString().slice(11, 16), checkOut: property.defaultCheckOut.toISOString().slice(11, 16) } : null,
-    current, next, leavingToday, arrivingToday,
-    upcoming: timeline.filter((stay) => stay.startsOn > today || stay === current).slice(0, 6),
-    month: {
-      label: new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "UTC" }).format(dateOnly(monthStart)),
-      bookedNights: booked.size, blockedNights: blocked.size, daysInMonth,
-      occupancy: openNights > 0 ? booked.size / openNights : 0,
-      collectedMinor: payments ? netCollectedMinor(payments) : null,
-    },
-    owedMinor: owed ? owed.reduce((sum, row) => sum + Math.max(balanceMinor(row.totalAmount, row.payments), 0), 0) : null,
+    property: property ? { id: property.id, name: property.name, currency: property.currency, checkIn: time(property.defaultCheckIn) ?? "14:00", checkOut: time(property.defaultCheckOut) ?? "11:00" } : null,
+    arrivals, departures, staying, dayUse, upcoming,
+    activeBookings: upcomingCount,
+    owing: owing ? { totalMinor: owing.reduce((sum, stay) => sum + stay.balanceMinor, 0), count: owing.length, top: owing.sort((left, right) => right.balanceMinor - left.balanceMinor).slice(0, 5) } : null,
+    strip,
+    openTasks: housekeeping,
     feeds: { count: feeds.length, failing: feeds.filter((feed) => feed.syncStatus === "ERROR").map((feed) => feed.providerName) },
-    guests,
   };
 }
+
+export type HomeData = Awaited<ReturnType<typeof getApartmentHomeForUser>>;

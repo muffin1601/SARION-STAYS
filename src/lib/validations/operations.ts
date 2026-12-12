@@ -4,7 +4,8 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date.");
 const optionalDate = date.optional().or(z.literal("")).transform((value) => value || undefined);
 const optionalUuid = z.string().uuid().optional().or(z.literal("")).transform((value) => value || undefined);
 const optionalText = (max: number) => z.string().trim().max(max).optional().or(z.literal("")).transform((value) => value || undefined);
-const money = z.coerce.number({ message: "Enter an amount." }).min(0, "Amount cannot be negative.").max(99_999_999, "Amount is too large.").multipleOf(0.01, "Use at most two decimal places.");
+const optionalTime = z.string().regex(/^\d{2}:\d{2}$/, "Use a valid time.").optional().or(z.literal("")).transform((value) => value || undefined);
+const money =z.coerce.number({ message: "Enter an amount." }).min(0, "Amount cannot be negative.").max(99_999_999, "Amount is too large.").multipleOf(0.01, "Use at most two decimal places.");
 const checkbox = z.union([z.literal("on"), z.literal("true"), z.literal(true), z.literal("false"), z.literal(false), z.literal("")]).optional().transform((value) => value === "on" || value === "true" || value === true);
 const phone = optionalText(40).refine((value) => !value || /^[+()\d\s.-]{6,40}$/.test(value), "Use a valid phone number.");
 const email = z.string().trim().max(254).email("Use a valid email address.").optional().or(z.literal("")).transform((value) => value || undefined);
@@ -33,8 +34,12 @@ export const reservationSchema = z.object({
   guestEmail: email,
   guestPhone: phone,
   enquiryId: optionalUuid,
+  stayType: z.enum(["overnight", "day_use"]).default("overnight"),
   checkIn: date,
-  checkOut: date,
+  // A day-use stay ends on its check-in date, so the form need not send a check-out.
+  checkOut: date.optional().or(z.literal("")),
+  arrivalTime: optionalTime,
+  departureTime: optionalTime,
   adults: z.coerce.number().int().min(1, "At least one adult is required.").max(50),
   children: z.coerce.number().int().min(0).max(50).default(0),
   status: z.enum(["confirmed", "tentative"]).default("confirmed"),
@@ -45,7 +50,13 @@ export const reservationSchema = z.object({
   specialRequests: optionalText(4000),
   internalNotes: optionalText(4000),
   allowImportedOverlap: checkbox,
-}).refine((value) => value.checkOut > value.checkIn, { path: ["checkOut"], message: "Check-out must be after check-in." })
+  // Money received when the booking is made (new bookings only); recorded as its first payment.
+  paidNow: z.union([money, z.literal("")]).optional().transform((value) => (value === "" || value === undefined ? 0 : value)),
+  paidMethod: z.enum(["cash", "upi", "card", "bank_transfer", "ota_collected", "cheque", "other"]).default("upi"),
+}).transform((value) => ({ ...value, checkOut: value.stayType === "day_use" ? value.checkIn : value.checkOut || "" }))
+  .refine((value) => value.stayType === "day_use" || value.checkOut > value.checkIn, { path: ["checkOut"], message: "Check-out must be after check-in." })
+  .refine((value) => value.paidNow <= value.totalAmount, { path: ["paidNow"], message: "The amount received cannot be more than the booking total." })
+  .refine((value) => value.stayType !== "day_use" || !value.arrivalTime || !value.departureTime || value.departureTime > value.arrivalTime, { path: ["departureTime"], message: "Departure must be after arrival." })
   .refine((value) => value.guestId || (value.guestName && value.guestName.length >= 2), { path: ["guestName"], message: "Choose an existing guest or enter a new guest's name." });
 export type ReservationInput = z.output<typeof reservationSchema>;
 

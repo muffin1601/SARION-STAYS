@@ -48,6 +48,6 @@ describe("guest column matching", () => {
 
 describe("simplified workspace", () => {
   it("shows only the host's sections", () => {
-    expect(visibleHrefs(null)).toEqual(["/dashboard", "/calendar", "/guests", "/properties", "/settings"]);
+    expect(visibleHrefs(null)).toEqual(["/dashboard", "/calendar", "/reservations", "/guests", "/payments", "/housekeeping", "/settings"]);
   });
 });

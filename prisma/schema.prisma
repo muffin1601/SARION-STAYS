@@ -648,7 +648,10 @@ model Reservation {
   externalReference  String?           @map("external_reference") @db.VarChar(120)
   checkIn            DateTime          @map("check_in") @db.Date
   checkOut           DateTime          @map("check_out") @db.Date
-  adults             Int               @default(1) @db.SmallInt
+  stayType           String            @default("overnight") @map("stay_type") @db.VarChar(10)
+  arrivalTime        DateTime?         @map("arrival_time") @db.Time(6)
+  departureTime      DateTime?         @map("departure_time") @db.Time(6)
+  adults            Int               @default(1) @db.SmallInt
   children           Int               @default(0) @db.SmallInt
   currency           String            @default("INR") @db.Char(3)
   totalAmount        Decimal           @default(0) @map("total_amount") @db.Decimal(12, 2)
