@@ -65,34 +65,34 @@ export function GuestImporter() {
     <h2>Import finished</h2><p>{parsed?.fileName}</p>
     <div className="money-summary"><div><span>New guests</span><strong className="positive-text">{summary.created}</strong></div><div><span>Existing guests updated</span><strong>{summary.updated}</strong></div><div><span>Already up to date</span><strong>{summary.unchanged}</strong></div></div>
     {summary.errors.length ? <div className="conflict-box"><strong>{summary.errors.length} row{summary.errors.length === 1 ? "" : "s"} skipped</strong><ul>{summary.errors.slice(0, 50).map((error) => <li key={`${error.row}-${error.message}`}>Row {error.row}: {error.message}</li>)}</ul>{summary.errors.length > 50 ? <p>…and {summary.errors.length - 50} more.</p> : null}</div> : <div className="conflict-box ok">Every row was imported.</div>}
-    <div className="inline-actions" style={{ marginTop: 14 }}><button type="button" className="button button-secondary" onClick={reset}><RotateCcw size={15} />Import another file</button><Link className="button button-primary" href="/guests">View guests</Link></div>
+    <div className="inline-actions"><button type="button" className="button button-secondary" onClick={reset}><RotateCcw size={15} />Import another file</button><Link className="button button-primary" href="/guests">View guests</Link></div>
   </section>;
 
   return <div className="ops-stack">
     <section className="card panel">
       <div className="panel-head"><div><h2>1. Choose your file</h2><p>Export your previous guests from Excel, Google Sheets, or another system as CSV. Only a name is required; matching is by email or phone, so importing the same file twice will not create duplicates.</p></div><a className="button button-ghost button-sm" href={template} download="sarion-guests-template.csv"><Download size={14} />Template</a></div>
-      <label className="button button-primary" style={{ cursor: "pointer" }}><FileUp size={16} />{parsed ? "Choose a different file" : "Choose CSV file"}<input ref={input} type="file" accept=".csv,.txt,.tsv,text/csv" hidden onChange={(event) => onFile(event.target.files?.[0])} /></label>
-      {parsed ? <p className="muted" style={{ margin: "10px 0 0" }}>{parsed.fileName}: {parsed.rows.length.toLocaleString()} rows, {parsed.headers.length} columns</p> : null}
-      {fileError ? <p className="field-error" role="alert" style={{ fontSize: 13 }}>{fileError}</p> : null}
+      <div className="file-drop"><label className="button button-primary"><FileUp size={16} />{parsed ? "Choose a different file" : "Choose CSV file"}<input ref={input} type="file" accept=".csv,.txt,.tsv,text/csv" hidden onChange={(event) => onFile(event.target.files?.[0])} /></label>
+      {parsed ? <p className="inline-status">{parsed.fileName}: {parsed.rows.length.toLocaleString()} rows, {parsed.headers.length} columns</p> : <p className="inline-status">CSV, TSV or TXT · first row must contain column names</p>}</div>
+      {fileError ? <p className="field-error spaced-top" role="alert">{fileError}</p> : null}
     </section>
 
     {parsed ? <section className="card table-card">
-      <div className="panel" style={{ paddingBottom: 6 }}><h2>2. Check the columns</h2><p>Columns we did not recognise are added to the guest&apos;s notes, so past-stay details are kept. Choose “Ignore” to leave a column out.</p></div>
+      <div className="panel tight"><h2>2. Check the columns</h2><p>Columns we did not recognise are added to the guest&apos;s notes, so past-stay details are kept. Choose “Ignore” to leave a column out.</p></div>
       <div className="table-scroll"><table className="data-table"><thead><tr><th>Your column</th><th>Saved as</th><th>Example</th></tr></thead><tbody>
         {parsed.headers.map((header, column) => <tr key={`${header}-${column}`}><td><strong>{header || `Column ${column + 1}`}</strong></td><td><select className="select" aria-label={`Field for ${header}`} value={mapping[column]} onChange={(event) => setMapping((current) => current.map((value, index) => (index === column ? (event.target.value as ColumnTarget) : value)))}>{Object.entries(guestFields).map(([value, label]) => <option key={value} value={value}>{label}</option>)}<option value="extra">Add to notes</option><option value="ignore">Ignore</option></select></td><td className="muted">{parsed.rows.find((row) => row[column])?.[column]?.slice(0, 60) ?? ""}</td></tr>)}
       </tbody></table></div>
     </section> : null}
 
     {parsed ? <section className="card table-card">
-      <div className="panel" style={{ paddingBottom: 6 }}><h2>3. Preview</h2><p>First 5 guests as they will be saved.</p></div>
+      <div className="panel tight"><h2>3. Preview</h2><p>First 5 guests as they will be saved.</p></div>
       <div className="table-scroll"><table className="data-table"><thead><tr><th>Row</th><th>Name</th><th>Phone</th><th>Email</th><th>City / country</th><th>Notes</th></tr></thead><tbody>
-        {candidates.slice(0, 5).map((candidate) => <tr key={candidate.row}><td className="muted">{candidate.row}</td><td>{candidate.data.fullName ?? <span className="danger-text">missing</span>}</td><td>{candidate.data.phone ?? ""}</td><td>{candidate.data.email ?? ""}</td><td>{[candidate.data.city, candidate.data.country].filter(Boolean).join(", ")}</td><td className="muted" style={{ whiteSpace: "pre-line", maxWidth: 320 }}>{candidate.data.notes?.slice(0, 160) ?? ""}</td></tr>)}
+        {candidates.slice(0, 5).map((candidate) => <tr key={candidate.row}><td className="muted">{candidate.row}</td><td>{candidate.data.fullName ?? <span className="danger-text">missing</span>}</td><td>{candidate.data.phone ?? ""}</td><td>{candidate.data.email ?? ""}</td><td>{[candidate.data.city, candidate.data.country].filter(Boolean).join(", ")}</td><td className="muted notes-cell">{candidate.data.notes?.slice(0, 160) ?? ""}</td></tr>)}
       </tbody></table></div>
       <div className="panel">
         {!hasName ? <div className="conflict-box">Choose which column holds the guest&apos;s name (Full name, or First name / Last name).</div>
           : invalid.length ? <div className="conflict-box"><strong>{invalid.length} row{invalid.length === 1 ? "" : "s"} will be skipped</strong><ul>{invalid.slice(0, 8).map((check) => <li key={check.row}>Row {check.row}: {check.result.error?.issues[0]?.message}</li>)}</ul></div>
             : <div className="conflict-box ok">All {candidates.length.toLocaleString()} rows look valid.</div>}
-        <div className="inline-actions" style={{ marginTop: 14 }}>
+        <div className="inline-actions">
           {progress ? <span className="muted">Importing {progress.done.toLocaleString()} of {progress.total.toLocaleString()}…</span> : null}
           <button type="button" className="button button-secondary" onClick={reset} disabled={Boolean(progress)}>Cancel</button>
           <button type="button" className="button button-primary" onClick={run} disabled={!hasName || Boolean(progress) || candidates.length === invalid.length}>{progress ? "Importing…" : `Import ${(candidates.length - invalid.length).toLocaleString()} guests`}</button>

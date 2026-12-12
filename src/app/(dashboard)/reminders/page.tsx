@@ -23,7 +23,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
   const query = (overrides: Record<string, string>) => `/reminders?${new URLSearchParams({ tab, ...(mine ? { mine: "1" } : {}), ...overrides })}`;
   return <>{header}
     <div className="kpi-grid"><article className="card kpi"><span>Overdue</span><strong className={data.counts.overdue ? "danger-text" : undefined}>{data.counts.overdue}</strong><small>Open and past due</small></article><article className="card kpi"><span>Due today</span><strong>{data.counts.dueToday}</strong><small>Open</small></article><article className="card kpi"><span>Upcoming</span><strong>{data.counts.upcoming}</strong><small>After today</small></article></div>
-    <nav className="segmented">{tabs.map(([key, label]) => <Link key={key} href={query({ tab: key })} className={tab === key ? "active" : undefined}>{label}</Link>)}<Link href={mine ? `/reminders?tab=${tab}` : query({ mine: "1" })} className={mine ? "active" : undefined} style={{ marginLeft: "auto" }}>{mine ? "✓ Assigned to me" : "Assigned to me"}</Link></nav>
+    <nav className="segmented">{tabs.map(([key, label]) => <Link key={key} href={query({ tab: key })} className={tab === key ? "active" : undefined}>{label}</Link>)}<Link href={mine ? `/reminders?tab=${tab}` : query({ mine: "1" })} className={mine ? "active push" : "push"}>{mine ? "✓ Assigned to me" : "Assigned to me"}</Link></nav>
     <ReminderBoard items={data.items} timezone={data.timezone} canWrite={data.canWrite} userId={data.userId} options={data.options} />
   </>;
 }

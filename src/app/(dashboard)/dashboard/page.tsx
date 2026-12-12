@@ -1,61 +1,112 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Building2, CalendarDays, CheckCircle2, CircleDashed, DoorOpen, Plus, UsersRound } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
-import { getDashboardData } from "@/features/dashboard/queries";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { AlertTriangle, ArrowRight, ArrowUpRight, BedDouble, CalendarDays, CalendarRange, CircleDollarSign, Home, Lock, Phone, Plus, UsersRound, Wallet } from "lucide-react";
+import { ModuleUnavailable } from "@/components/ui/module-unavailable";
 import { load } from "@/features/shared/load";
-import { getHostSummaryForUser } from "@/lib/database/repositories/operations-dashboard";
+import { getApartmentHomeForUser, type Stay, type StayKind } from "@/lib/database/repositories/apartment-home";
+import { nightsBetween } from "@/lib/operations/dates";
+import { formatMoney } from "@/lib/operations/money";
 
-export const metadata = { title: "Dashboard" };
+export const metadata = { title: "Home" };
 
-export default async function DashboardPage() {
-  const { stats, recent, configured, schemaReady } = await getDashboardData();
-  const ops = schemaReady ? await load(getHostSummaryForUser).catch(() => null) : null;
-  const summary = ops?.data;
-  const tiles = summary ? ([
-    ["Closed today", summary.closedToday, "/calendar"],
-    ["Closures, next 30 days", summary.closuresNext30, "/calendar"],
-    ["Portal calendars", summary.feeds, "/calendar"],
-    ["Portal sync errors", summary.feedErrors, "/calendar"],
-    ["Guests on file", summary.guests, "/guests"],
-    ["Import guests (CSV)", "↑", "/guests/import"],
-  ] as const).filter((tile) => tile[1] !== null) : [];
-  const cards = [
-    ["Total properties", stats.totalProperties, Building2, "In your organisation"],
-    ["Active properties", stats.activeProperties, CheckCircle2, "Ready for operations"],
-    ["Rentable units", stats.totalUnits, DoorOpen, "Across all properties"],
-    ["Active units", stats.activeUnits, CheckCircle2, "Currently bookable"],
-    ["Guests on file", summary?.guests ?? 0, UsersRound, "Imported and added guests"],
-  ] as const;
-  const completeSteps = [configured, schemaReady, Boolean(stats.totalProperties), Boolean(stats.totalUnits)].filter(Boolean).length;
+const ZONE = "Asia/Kolkata";
+const nf = new Intl.NumberFormat("en-IN");
+const KIND_COLOR: Record<StayKind, string> = { booking: "var(--series-2)", portal: "var(--series-1)", blocked: "var(--series-3)" };
+const day = (iso: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...options, timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+const longDay = (iso: string) => day(iso, { weekday: "short", day: "numeric", month: "short" });
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-  return <div className="premium-dashboard">
-    <PageHeader
-      eyebrow="Operations overview"
-      title="Good day"
-      description="Your properties, their availability across every portal, and your guest records."
-      actions={<Link href="/properties/new" className="button button-primary"><Plus size={17} />Add property</Link>}
-    />
-    {!schemaReady ? <div className="setup-banner"><AlertTriangle size={19} /><div><strong>{configured ? "Database schema has not been applied" : "Connect Supabase and PostgreSQL to activate live operations"}</strong><p>{configured ? "Authentication is connected, but the required public application tables are absent. Apply the reviewed Module 1 migration only to an approved database before using live operations." : "Add the Auth and Prisma connection variables and apply the included migration; no sample business records are being shown."}</p></div></div> : null}
+function greeting() {
+  const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hour12: false, timeZone: ZONE }).format(new Date()));
+  return hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+}
 
-    <section className="stats-grid premium-stats-grid" aria-label="Portfolio statistics">
-      {cards.map(([label, value, Icon, help]) => <article className="card stat-card dashboard-metric-card" key={label}>
-        <div className="metric-card-top"><span>{label}</span><span className="metric-icon"><Icon size={17} /></span></div>
-        <strong>{value}</strong>
-        <div className="metric-card-footer"><small>{help}</small></div>
-      </article>)}
+/** The apartment's state tonight, in one line, with what to do next. */
+function tonight(current: Stay | null, next: Stay | null, today: string) {
+  if (current?.kind === "booking") return { label: "Guest staying", line: `${current.title} · checks out ${longDay(current.endsOn)}`, href: current.href, action: "Open booking" };
+  if (current?.kind === "portal") return { label: current.title, line: `Until ${longDay(current.endsOn)} · ${current.detail}`, href: "/reservations/new", action: "Record guest details" };
+  if (current?.kind === "blocked") return { label: "Blocked", line: `${current.detail} · open again ${longDay(current.endsOn)}`, href: "/calendar", action: "Open calendar" };
+  const free = next ? nightsBetween(today, next.startsOn) : null;
+  return { label: "Free tonight", line: next ? `Next guest ${longDay(next.startsOn)}${free ? ` · free for ${plural(free, "night")}` : ""}` : "Nothing booked in the next 60 days", href: "/reservations/new", action: "Add booking" };
+}
+
+export default async function HomePage() {
+  const result = await load(getApartmentHomeForUser);
+  const todayLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: ZONE }).format(new Date());
+  const head = <header className="dash-head">
+    <div>
+      <p className="dash-date"><CalendarRange size={13} />{todayLabel}</p>
+      <h1>Good <span className="script-accent">{greeting()}</span></h1>
+      <p>{result.data?.property ? <>Here&rsquo;s how {result.data.property.name} is looking.</> : <>Here&rsquo;s how your apartment is looking.</>}</p>
+    </div>
+    <div className="page-actions">
+      <Link className="button button-secondary" href="/calendar"><CalendarDays size={16} />Calendar</Link>
+      <Link className="button button-primary" href="/reservations/new"><Plus size={16} />Add booking</Link>
+    </div>
+  </header>;
+
+  if (result.unavailable) return <div className="dash">{head}<ModuleUnavailable state={result.unavailable} /></div>;
+  const data = result.data;
+  if (!data.property) return <div className="dash">{head}<div className="card"><div className="empty-state"><div className="empty-icon"><Home size={21} /></div><h3>Set up your apartment</h3><p>Add your apartment&rsquo;s name and address to start taking bookings.</p><Link className="button button-primary" href="/properties/new">Set up apartment</Link></div></div></div>;
+
+  const { property, month, current, next, leavingToday, arrivingToday, upcoming, today } = data;
+  const currency = property.currency;
+  const now = tonight(current, next, today);
+
+  return <div className="dash">
+    {head}
+
+    {data.feeds.failing.length ? <Link href="/calendar" className="setup-banner danger"><AlertTriangle size={19} /><div><strong>{data.feeds.failing.join(", ")} calendar failed to sync</strong><p>Open the calendar to check the link and sync again, so portal bookings are not missed.</p></div></Link> : null}
+    {!data.feeds.count ? <Link href="/calendar" className="setup-banner"><CalendarDays size={19} /><div><strong>Connect Airbnb or Booking.com</strong><p>Add your portal calendar link so its bookings show up here automatically.</p></div></Link> : null}
+
+    <section className="metric-grid" aria-label={`${month.label} at a glance`}>
+      <Link href="/calendar" className="metric">
+        <div className="metric-top">Nights booked · {month.label}<span className="metric-icon"><BedDouble size={16} /></span></div>
+        <div className="metric-value">{month.bookedNights}<small>/{month.daysInMonth - month.blockedNights}</small></div>
+        <div className="metric-foot"><span>{Math.round(month.occupancy * 100)}% full{month.blockedNights ? ` · ${plural(month.blockedNights, "night")} blocked` : ""}</span></div>
+      </Link>
+      <Link href="/payments" className="metric">
+        <div className="metric-top">Received · {month.label}<span className="metric-icon"><Wallet size={16} /></span></div>
+        <div className="metric-value">{month.collectedMinor != null ? formatMoney(month.collectedMinor, currency) : "—"}</div>
+        <div className="metric-foot"><span>Payments recorded this month</span></div>
+      </Link>
+      <Link href="/payments?tab=outstanding" className="metric">
+        <div className="metric-top">Still owed<span className="metric-icon"><CircleDollarSign size={16} /></span></div>
+        <div className={`metric-value${data.owedMinor ? " danger-text" : ""}`}>{data.owedMinor != null ? formatMoney(data.owedMinor, currency) : "—"}</div>
+        <div className="metric-foot"><span>{data.owedMinor ? "Unpaid balances on bookings" : "All bookings settled"}</span></div>
+      </Link>
+      <Link href="/guests" className="metric">
+        <div className="metric-top">Guests on file<span className="metric-icon"><UsersRound size={16} /></span></div>
+        <div className="metric-value">{data.guests != null ? nf.format(data.guests) : "—"}</div>
+        <div className="metric-foot"><span>Names, phones and IDs</span></div>
+      </Link>
     </section>
 
-    <div className="dashboard-grid premium-dashboard-grid">
-      <section className="card section-card dashboard-list-card">
-        <div className="section-heading"><div><p className="section-kicker">Portfolio</p><h2>Recently added properties</h2><p>Latest additions to your portfolio</p></div><Link href="/properties" className="text-link">View all <ArrowUpRight size={14} /></Link></div>
-        {recent.length ? <div className="checklist recent-properties">{recent.map((property) => <Link key={property.id} href={`/properties/${property.id}`} className="recent-property"><div className="recent-property-icon"><Building2 size={17} /></div><div className="recent-property-name"><strong>{property.name}</strong><span>{property.city}, {property.state}</span></div><StatusBadge status={property.status} /><ArrowUpRight className="recent-property-arrow" size={16} /></Link>)}</div> : <div className="empty-state"><div className="empty-icon"><Building2 size={21} /></div><h3>No properties yet</h3><p>Create your first property to begin configuring units, amenities, staff and channel mappings.</p><Link className="button button-primary" href="/properties/new">Add first property</Link></div>}
-        {tiles.length ? <div className="ops-strip">{tiles.map(([label, value, href]) => <Link key={label} href={href} className={label === "Portal sync errors" && Number(value) > 0 ? "alert" : undefined}><strong>{value}</strong><span>{label}</span></Link>)}</div> : ops?.unavailable?.kind === "schema" ? <div className="setup-banner" style={{ marginTop: 16, marginBottom: 0 }}><AlertTriangle size={19} /><div><strong>Operations modules need a database update</strong><p>{ops.unavailable.message}</p></div></div> : null}
+    <div className="dash-grid">
+      <section className="feature-card span-4 feature-col" aria-labelledby="tonight-title">
+        <div className="feature-head"><div><h2 id="tonight-title">Tonight</h2><p>{property.name}</p></div><span className="chip">{current?.kind === "blocked" ? <Lock size={11} /> : null}{current ? "Occupied" : "Available"}</span></div>
+        <div className="feature-value"><strong className="display-value">{now.label}</strong></div>
+        <p>{now.line}</p>
+        {current?.kind === "booking" && current.phone ? <a className="button" href={`tel:${current.phone}`}><Phone size={15} />Call {current.title.split(" ")[0]}</a> : null}
+        <div className="feature-stats">
+          <div><span>Leaving today</span><strong>{leavingToday ? leavingToday.title : "—"}</strong></div>
+          <div><span>Arriving today</span><strong>{arrivingToday ? arrivingToday.title : "—"}</strong></div>
+          <div><span>Check-in from</span><strong>{property.checkIn}</strong></div>
+          <div><span>Check-out by</span><strong>{property.checkOut}</strong></div>
+        </div>
+        <Link className="button" href={now.href}>{now.action}<ArrowRight size={15} /></Link>
       </section>
-      <aside className="card section-card onboarding-card">
-        <div className="section-heading"><div><p className="section-kicker">Workspace setup</p><h2>Onboarding</h2><p>Foundation checklist</p></div><span className="onboarding-count">{completeSteps}/4</span></div><div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={4} aria-valuenow={completeSteps} aria-label="Setup progress"><i style={{ width: `${completeSteps * 25}%` }} /></div>
-        <ul className="checklist">{([["Branding", true, "Complete", "Pending"], ["Supabase", configured, "Connected", "Required"], ["Application schema", schemaReady, "Ready", "Required"], ["First property", Boolean(stats.totalProperties), "Complete", "Pending"], ["Rentable units", Boolean(stats.totalUnits), "Complete", "Pending"], ["Portal calendars", Boolean(summary?.feeds), "Connected", "Pending"]] as const).map(([name, done, yes, no]) => <li key={name} className={done ? "done" : undefined}>{done ? <CheckCircle2 size={17} /> : name === "Portal calendars" ? <CalendarDays size={17} /> : <CircleDashed size={17} />}<strong>{name}</strong><span>{done ? yes : no}</span></li>)}</ul>
-      </aside>
+
+      <section className="dash-card span-8" aria-labelledby="upcoming-title">
+        <div className="dash-card-head"><div><h2 id="upcoming-title">Coming up</h2><p>Stays and blocked dates in the next 60 days</p></div><Link href="/reservations" className="text-link">All bookings <ArrowUpRight size={14} /></Link></div>
+        {upcoming.length ? <ul className="timeline">
+          {upcoming.map((stay) => <li key={`${stay.kind}-${stay.id}`}>
+            <div className="date-tile"><span>{day(stay.startsOn, { month: "short" })}</span><strong>{day(stay.startsOn, { day: "numeric" })}</strong></div>
+            <div className="timeline-main"><strong><Link href={stay.href}>{stay.title}</Link>{stay === current ? " · now" : ""}</strong><span><i className="kind-dot" style={{ background: KIND_COLOR[stay.kind] }} />{stay.detail} · until {longDay(stay.endsOn)}</span></div>
+            <span className="timeline-nights">{plural(stay.nights, "night")}</span>
+          </li>)}
+        </ul> : <div className="empty-state compact"><p>Nothing booked in the next 60 days.</p><Link className="button button-primary" href="/reservations/new"><Plus size={15} />Add booking</Link></div>}
+        <div className="chart-foot"><span><i className="kind-dot" style={{ background: KIND_COLOR.booking }} /> Your bookings</span><span><i className="kind-dot" style={{ background: KIND_COLOR.portal }} /> Portal bookings</span><span><i className="kind-dot" style={{ background: KIND_COLOR.blocked }} /> Blocked</span></div>
+      </section>
     </div>
   </div>;
 }

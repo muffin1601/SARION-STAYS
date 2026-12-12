@@ -18,7 +18,8 @@ export function TopbarTitle() {
   const pathname = usePathname();
   const item = navigation.find((entry) => pathname === entry.href || pathname.startsWith(`${entry.href}/`));
   const title = item?.label ?? extraTitles[pathname] ?? "";
-  return title ? <span className="topbar-title">{title}</span> : null;
+  if (!title) return null;
+  return <span className="topbar-title"><strong>{title}</strong><small>{item?.group ?? "Sarion Stays"}</small></span>;
 }
 
 /** Focuses global search on "/" or Ctrl/Cmd+K. */

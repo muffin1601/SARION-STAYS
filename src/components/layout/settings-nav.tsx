@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Building2, ShieldCheck, SlidersHorizontal, UserRound } from "lucide-react";
 
 const links = [
-  { href: "/settings", label: "Organisation" },
-  { href: "/settings/profile", label: "My profile" },
-  { href: "/settings/preferences", label: "Preferences" },
-  { href: "/settings/security", label: "Security" },
+  { href: "/settings", label: "Organisation", icon: Building2 },
+  { href: "/settings/profile", label: "My profile", icon: UserRound },
+  { href: "/settings/preferences", label: "Preferences", icon: SlidersHorizontal },
+  { href: "/settings/security", label: "Password", icon: ShieldCheck },
 ];
 
 export function SettingsNav() {
   const pathname = usePathname();
   return <nav className="settings-nav" aria-label="Settings sections">
-    {links.map((link) => <Link key={link.href} href={link.href} aria-current={pathname === link.href ? "page" : undefined}>{link.label}</Link>)}
+    {links.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}><Icon size={15} aria-hidden />{label}</Link>)}
   </nav>;
 }

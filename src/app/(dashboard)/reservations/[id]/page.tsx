@@ -1,3 +1,4 @@
+import { isSectionEnabled } from "@/config/features";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarClock, Pencil, Sparkles, UserRound } from "lucide-react";
@@ -21,7 +22,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
   const { reservation: r, guest, payments, reminders, tasks, permissions, today } = result.data;
   const tz = r.property.timezone;
   return <>
-    <PageHeader crumbs={[{ label: "Reservations", href: "/reservations" }, { label: r.reference }]} title={`${r.reference} · ${guest.fullName}`} description={`${r.property.name} · ${r.unit.name} (${r.unit.code})`} actions={<><StatusBadge status={r.status} />{permissions.canWrite && r.editable ? <Link className="button button-secondary" href={`/reservations/${r.id}/edit`}><Pencil size={15} />Edit</Link> : null}</>} />
+    <PageHeader crumbs={[{ label: "Bookings", href: "/reservations" }, { label: r.reference }]} title={`${r.reference} · ${guest.fullName}`} description={r.property.name} actions={<><StatusBadge status={r.status} />{permissions.canWrite && r.editable ? <Link className="button button-secondary" href={`/reservations/${r.id}/edit`}><Pencil size={15} />Edit</Link> : null}</>} />
     <div className="ops-grid">
       <div className="ops-stack">
         <section className="card panel">
@@ -36,18 +37,18 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
             {r.checkedInAt ? <div><dt>Checked in</dt><dd>{formatDateTime(r.checkedInAt, tz)}</dd></div> : null}
             {r.checkedOutAt ? <div><dt>Checked out</dt><dd>{formatDateTime(r.checkedOutAt, tz)}</dd></div> : null}
             {r.cancelledAt ? <div><dt>{r.status === "no_show" ? "No-show recorded" : "Cancelled"}</dt><dd>{formatDateTime(r.cancelledAt, tz)}{r.cancellationReason ? ` · ${r.cancellationReason}` : ""}</dd></div> : null}
-            {r.enquiry ? <div><dt>From enquiry</dt><dd><Link className="text-link" href={`/enquiries/${r.enquiry.id}`}>View enquiry</Link></dd></div> : null}
+            {r.enquiry && isSectionEnabled("enquiries") ? <div><dt>From enquiry</dt><dd><Link className="text-link" href={`/enquiries/${r.enquiry.id}`}>View enquiry</Link></dd></div> : null}
             {r.specialRequests ? <div className="wide"><dt>Guest requests</dt><dd className="plain">{r.specialRequests}</dd></div> : null}
             {r.internalNotes ? <div className="wide"><dt>Internal notes</dt><dd className="plain">{r.internalNotes}</dd></div> : null}
           </dl>
-          {permissions.canWrite ? <div style={{ marginTop: 18 }}><ReservationStatusActions id={r.id} status={r.status} today={today} checkIn={r.checkIn} checkOut={r.checkOut} /></div> : null}
+          {permissions.canWrite ? <div className="spaced-top"><ReservationStatusActions id={r.id} status={r.status} today={today} checkIn={r.checkIn} checkOut={r.checkOut} /></div> : null}
         </section>
         <PaymentPanel reservationId={r.id} currency={r.currency} totalMinor={r.totalMinor} paidMinor={r.paidMinor} balanceMinor={r.balanceMinor} payments={payments} today={today} canWrite={permissions.canWrite} canVoid={permissions.canVoid} />
       </div>
       <div className="ops-stack">
         <section className="card panel">
           <div className="panel-head"><div><h2>Guest</h2></div><Link className="text-link" href={`/guests/${guest.id}`}><UserRound size={13} style={{ verticalAlign: "-2px" }} /> Profile</Link></div>
-          <dl className="def-grid" style={{ gridTemplateColumns: "1fr" }}>
+          <dl className="def-grid single">
             <div><dt>Name</dt><dd>{guest.fullName}{guest.isVip ? " · VIP" : ""}</dd></div>
             <div><dt>Phone</dt><dd>{guest.phone ? <a href={`tel:${guest.phone}`}>{guest.phone}</a> : "—"}</dd></div>
             <div><dt>Email</dt><dd>{guest.email ? <a href={`mailto:${guest.email}`}>{guest.email}</a> : "—"}</dd></div>
@@ -55,14 +56,18 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
             {guest.notes ? <div><dt>Guest notes</dt><dd className="plain">{guest.notes}</dd></div> : null}
           </dl>
         </section>
+        {isSectionEnabled("reminders") ? <>
         <section className="card panel">
           <div className="panel-head"><div><h2>Reminders</h2><p>Created automatically for arrival prep and balances.</p></div><Link className="text-link" href="/reminders"><CalendarClock size={13} style={{ verticalAlign: "-2px" }} /> All</Link></div>
-          {reminders.length ? <div className="list-rows">{reminders.map((item) => <div className="list-row" key={item.id}><div><strong>{item.title}</strong><small>{formatDateTime(item.dueAt, tz)}</small></div><StatusBadge status={item.status} /></div>)}</div> : <p className="muted" style={{ margin: 0 }}>No reminders.</p>}
+          {reminders.length ? <div className="list-rows">{reminders.map((item) => <div className="list-row" key={item.id}><div><strong>{item.title}</strong><small>{formatDateTime(item.dueAt, tz)}</small></div><StatusBadge status={item.status} /></div>)}</div> : <p className="empty-inline">No reminders.</p>}
         </section>
+        </> : null}
+        {isSectionEnabled("housekeeping") ? <>
         <section className="card panel">
           <div className="panel-head"><div><h2>Housekeeping</h2><p>The turnover follows the departure date.</p></div><Link className="text-link" href="/housekeeping"><Sparkles size={13} style={{ verticalAlign: "-2px" }} /> Board</Link></div>
-          {tasks.length ? <div className="list-rows">{tasks.map((task) => <div className="list-row" key={task.id}><div><strong>{task.title}</strong><small>{formatDate(task.scheduledOn)}</small></div><StatusBadge status={task.status} /></div>)}</div> : <p className="muted" style={{ margin: 0 }}>No tasks.</p>}
+          {tasks.length ? <div className="list-rows">{tasks.map((task) => <div className="list-row" key={task.id}><div><strong>{task.title}</strong><small>{formatDate(task.scheduledOn)}</small></div><StatusBadge status={task.status} /></div>)}</div> : <p className="empty-inline">No tasks.</p>}
         </section>
+        </> : null}
       </div>
     </div>
   </>;

@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ModuleUnavailable } from "@/components/ui/module-unavailable";
 import { load } from "@/features/shared/load";
 import { listGuestsForUser } from "@/lib/database/repositories/guests";
+import { cn, initials } from "@/lib/utils";
 
 export const metadata = { title: "Guests" };
 
@@ -20,7 +21,7 @@ export default async function GuestsPage({ searchParams }: { searchParams: Promi
   return <>{header}
     <form className="toolbar"><label className="search-field"><Search size={17} /><input name="q" defaultValue={params.q} placeholder="Name, phone or email…" /><span className="sr-only">Search guests</span></label><button className="button button-secondary">Search</button></form>
     {data.items.length ? <section className="card table-card"><div className="table-scroll"><table className="data-table"><thead><tr><th>Guest</th><th>Contact</th><th>Location</th><th>Notes</th></tr></thead><tbody>
-      {data.items.map((row) => <tr key={row.id}><td><Link className="row-link" href={`/guests/${row.id}`}>{row.fullName}</Link>{row.isVip ? <span className="sub">VIP</span> : null}</td><td>{row.phone || "—"}<span className="sub">{row.email || ""}</span></td><td>{row.location || "—"}</td><td className="muted">{row.notesPreview}</td></tr>)}
+      {data.items.map((row) => <tr key={row.id}><td><div className="person"><span className={cn("avatar", row.isVip && "vip")} aria-hidden>{initials(row.fullName)}</span><div><Link className="row-link" href={`/guests/${row.id}`}>{row.fullName}</Link>{row.isVip ? <span className="vip-tag">VIP</span> : null}</div></div></td><td>{row.phone || "—"}<span className="sub">{row.email || ""}</span></td><td>{row.location || "—"}</td><td className="muted">{row.notesPreview}</td></tr>)}
     </tbody></table></div></section> : <div className="card"><EmptyState icon={UsersRound} title={params.q ? "No matching guests" : "No guests yet"} description={params.q ? "Try another name, phone number or email." : "Import your previous guests from a CSV file, or add them one by one."} action={params.q ? undefined : { label: "Import from CSV", href: "/guests/import" }} /></div>}
     {data.total > data.pageSize ? <nav className="pagination"><span>Page {data.page} of {totalPages} · {data.total} guests</span><div>{data.page > 1 ? <Link className="button button-secondary" href={pageHref(data.page - 1)}>Previous</Link> : null}{data.page < totalPages ? <Link className="button button-secondary" href={pageHref(data.page + 1)}>Next</Link> : null}</div></nav> : null}
   </>;

@@ -1,13 +1,13 @@
 /**
- * Sections switched on for this workspace. Sarion Stays is run by a single host
- * focused on properties, portal availability and guest records, so the wider
- * PMS sections are hidden. Their code and tables remain: set a flag to true to
- * bring a section back.
+ * Sections switched on for this workspace. Sarion Stays is one 1BHK apartment
+ * run by a single host: bookings, the calendar (with portal sync), guests and
+ * earnings. The wider PMS sections are hidden. Their code and tables remain:
+ * set a flag to true to bring a section back.
  */
 export const enabledSections = {
-  reservations: false,
+  reservations: true,
   enquiries: false,
-  payments: false,
+  payments: true,
   reminders: false,
   housekeeping: false,
   reports: false,

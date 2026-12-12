@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { ModuleUnavailable } from "@/components/ui/module-unavailable";
+import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { load } from "@/features/shared/load";
 import { globalSearchForUser } from "@/lib/database/repositories/search";
@@ -18,11 +19,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const data = result.data;
   const empty = !data.properties.length && !data.reservations.length && !data.guests.length && !data.enquiries.length;
   return <>{header}{form}
-    {q.trim().length < 2 ? <p className="muted">Type at least two characters.</p> : empty ? <p className="muted">No results for “{q}”.</p> : <div className="search-results">
-      {data.reservations.length ? <section className="search-group"><h2>Reservations</h2><div className="list-rows">{data.reservations.map((row) => <Link key={row.id} href={`/reservations/${row.id}`} className="list-row"><div><strong>{row.reference} · {row.guest}</strong><small>{row.property} · {formatDate(row.checkIn)} → {formatDate(row.checkOut)}</small></div><StatusBadge status={row.status} /></Link>)}</div></section> : null}
-      {data.guests.length ? <section className="search-group"><h2>Guests</h2><div className="list-rows">{data.guests.map((row) => <Link key={row.id} href={`/guests/${row.id}`} className="list-row"><div><strong>{row.fullName}</strong><small>{[row.phone, row.email].filter(Boolean).join(" · ")}</small></div></Link>)}</div></section> : null}
-      {data.enquiries.length ? <section className="search-group"><h2>Enquiries</h2><div className="list-rows">{data.enquiries.map((row) => <Link key={row.id} href={`/enquiries/${row.id}`} className="list-row"><div><strong>{row.name}</strong></div><StatusBadge status={row.status} /></Link>)}</div></section> : null}
-      {data.properties.length ? <section className="search-group"><h2>Properties</h2><div className="list-rows">{data.properties.map((row) => <Link key={row.id} href={`/properties/${row.id}`} className="list-row"><div><strong>{row.name}</strong><small>{row.code} · {row.city}</small></div></Link>)}</div></section> : null}
+    {q.trim().length < 2 ? <div className="card search-hint">Type at least two characters to search.</div> : empty ? <div className="card"><EmptyState icon={Search} title="No results" description={`Nothing matched “${q}”. Try a name, phone number, email or property code.`} /></div> : <div className="search-results">
+      {data.reservations.length ? <section className="search-group"><h2>Reservations <small>{data.reservations.length}</small></h2><div className="list-rows">{data.reservations.map((row) => <Link key={row.id} href={`/reservations/${row.id}`} className="list-row"><div><strong>{row.reference} · {row.guest}</strong><small>{row.property} · {formatDate(row.checkIn)} → {formatDate(row.checkOut)}</small></div><StatusBadge status={row.status} /></Link>)}</div></section> : null}
+      {data.guests.length ? <section className="search-group"><h2>Guests <small>{data.guests.length}</small></h2><div className="list-rows">{data.guests.map((row) => <Link key={row.id} href={`/guests/${row.id}`} className="list-row"><div><strong>{row.fullName}</strong><small>{[row.phone, row.email].filter(Boolean).join(" · ")}</small></div></Link>)}</div></section> : null}
+      {data.enquiries.length ? <section className="search-group"><h2>Enquiries <small>{data.enquiries.length}</small></h2><div className="list-rows">{data.enquiries.map((row) => <Link key={row.id} href={`/enquiries/${row.id}`} className="list-row"><div><strong>{row.name}</strong></div><StatusBadge status={row.status} /></Link>)}</div></section> : null}
+      {data.properties.length ? <section className="search-group"><h2>Properties <small>{data.properties.length}</small></h2><div className="list-rows">{data.properties.map((row) => <Link key={row.id} href={`/properties/${row.id}`} className="list-row"><div><strong>{row.name}</strong><small>{row.code} · {row.city}</small></div></Link>)}</div></section> : null}
     </div>}
   </>;
 }

@@ -28,5 +28,5 @@ export function useAction() {
 
 export function Toast({ message }: { message: { text: string; error: boolean } | null }) {
   if (!message) return null;
-  return <p className="calendar-message" role={message.error ? "alert" : "status"} style={message.error ? { background: "#7a2e26" } : undefined}>{message.text}</p>;
+  return <p className="calendar-message" role={message.error ? "alert" : "status"}>{message.text}</p>;
 }

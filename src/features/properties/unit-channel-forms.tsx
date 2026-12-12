@@ -28,7 +28,7 @@ export function UnitForm({ propertyId, initial }: { propertyId: string; initial?
     <div className="field"><label>Bathrooms</label><input name="bathrooms" type="number" min="0" step="0.5" defaultValue={initial?.bathrooms ?? "1"} required/></div>
     <div className="field full"><label>Bed configuration</label><input name="bedConfiguration" defaultValue={initial?.bed_configuration || ""} placeholder="1 queen bed"/></div>
     <div className="field full"><label>Internal notes</label><textarea name="notes" defaultValue={initial?.notes || ""}/></div>
-    {message ? <p className="field full" role="status">{message}</p> : null}
+    {message ? <p className="field full inline-status" role="status">{message}</p> : null}
     <div className="field full action-row"><Button disabled={pending}>{pending ? "Saving…" : initial ? "Save unit" : "Add rentable unit"}</Button>{initial ? <Button type="button" variant="danger" disabled={pending} onClick={async () => { if (!(await askConfirm({ title: `Archive ${initial.name}?`, message: "The unit stops being bookable. Its history is kept.", confirmLabel: "Archive unit", danger: true }))) return; start(async () => { const result=await archiveUnit(initial.id,propertyId);setMessage(result.ok?"Unit archived.":result.error||""); }); }}>Archive unit</Button> : null}</div>
   </form>;
 }
@@ -48,7 +48,7 @@ export function ChannelForm({ propertyId, units, platforms, initial }: { propert
     <div className="field full"><label>Listing URL</label><input name="listingUrl" type="url" defaultValue={initial?.listing_url || ""} placeholder="https://…"/></div>
     <div className="field full"><label>iCal import URL (stored only)</label><input name="icalImportUrl" type="url" defaultValue={initial?.ical_import_url || ""} placeholder="https://…"/></div>
     <div className="field full"><label>Mapping notes</label><textarea name="mappingNotes" defaultValue={initial?.mapping_notes || ""}/></div>
-    {message?<p className="field full" role="status">{message}</p>:null}
+    {message?<p className="field full inline-status" role="status">{message}</p>:null}
     <div className="field full action-row"><Button disabled={pending||!platforms.length}>{pending?"Saving…":initial?"Save mapping":"Save listing mapping"}</Button>{initial?<Button type="button" variant="danger" disabled={pending} onClick={async()=>{if(!(await askConfirm({title:`Archive ${initial.external_listing_name}?`,message:"The listing mapping will be removed from this property.",confirmLabel:"Archive mapping",danger:true})))return;start(async()=>{const result=await archiveChannelListing(initial.id,propertyId);setMessage(result.ok?"Mapping archived.":result.error||"");});}}>Archive mapping</Button>:null}</div>
   </form>;
 }

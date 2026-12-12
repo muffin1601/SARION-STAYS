@@ -20,7 +20,7 @@ export async function proxy(request: NextRequest) {
   const isServerAction=request.headers.has("next-action");
   // Server actions enforce access themselves (requireAccess); a redirect here breaks them with "unexpected response".
   if(!user&&!isAuth&&!isServerAction){const target=request.nextUrl.clone();target.pathname="/login";target.searchParams.set("next",request.nextUrl.pathname);return NextResponse.redirect(target)}
-  if(user&&request.nextUrl.pathname==="/login"){const target=request.nextUrl.clone();target.pathname="/dashboard";return NextResponse.redirect(target)}
+  // The login screen is always the entry point: signed-in users still see it and sign in again.
   return response;
 }
 export const config={matcher:["/((?!_next/static|_next/image|branding|favicon.ico|manifest.webmanifest).*)"]};

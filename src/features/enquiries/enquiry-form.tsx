@@ -29,7 +29,7 @@ export function EnquiryForm({ id, initial, properties, staff, readOnly }: { id?:
     });
   };
   return <form className="form-shell card" onSubmit={(event) => { event.preventDefault(); submit(event.currentTarget); }}>
-    <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0 }}>
+    <fieldset className="form-fieldset" disabled={readOnly}>
       <section className="form-section"><h2>Enquirer</h2><p>An email address or phone number is required.</p><div className="form-grid">
         <div className="field"><label htmlFor="name">Name</label><input id="name" name="name" required maxLength={160} defaultValue={initial.name} /></div>
         <div className="field"><label htmlFor="source">Came in via</label><select id="source" name="source" defaultValue={initial.source}>{Object.entries(enquirySources).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
@@ -54,7 +54,7 @@ export function EnquiryForm({ id, initial, properties, staff, readOnly }: { id?:
         <div className="field full"><label htmlFor="notes">Internal notes</label><textarea id="notes" name="notes" maxLength={4000} defaultValue={initial.notes} /></div>
       </div></section>
     </fieldset>
-    {feedback ? <p className={feedback.error ? "field-error" : "positive-text"} role={feedback.error ? "alert" : "status"} style={{ padding: "0 24px 12px", fontSize: 13 }}>{feedback.text}</p> : null}
+    {feedback ? <p className={`form-feedback ${feedback.error ? "danger-text" : "positive-text"}`} role={feedback.error ? "alert" : "status"}>{feedback.text}</p> : null}
     {readOnly ? null : <div className="form-actions"><Link className="button button-secondary" href="/enquiries">Back</Link><button className="button button-primary" disabled={pending}>{pending ? "Saving…" : id ? "Save enquiry" : "Create enquiry"}</button></div>}
   </form>;
 }

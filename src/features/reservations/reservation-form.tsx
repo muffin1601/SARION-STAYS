@@ -25,7 +25,9 @@ export function ReservationForm({ properties, initial, reservationId, enquiryId,
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   const [propertyId, setPropertyId] = useState(initial.propertyId || (properties.length === 1 ? properties[0].id : ""));
-  const [unitId, setUnitId] = useState(initial.unitId);
+  // One apartment: a single property with a single unit is chosen automatically and its pickers are hidden.
+  const singleUnit = properties.length === 1 && properties[0].units.length === 1 ? properties[0].units[0] : null;
+  const [unitId, setUnitId] = useState(initial.unitId || singleUnit?.id || "");
   const [checkIn, setCheckIn] = useState(initial.checkIn);
   const [checkOut, setCheckOut] = useState(initial.checkOut);
   const [total, setTotal] = useState(initial.totalAmount);
@@ -76,16 +78,18 @@ export function ReservationForm({ properties, initial, reservationId, enquiryId,
 
   return <form className="form-shell card" onSubmit={(event) => { event.preventDefault(); submit(event.currentTarget); }}>
     <section className="form-section">
-      <h2>Stay</h2><p>Dates are checkout-exclusive: a guest leaving on the 12th frees the unit for an arrival on the 12th.</p>
+      <h2>Stay</h2><p>A guest leaving on the 12th frees the apartment for a new arrival on the 12th.</p>
       <div className="form-grid">
+        {singleUnit ? <><input type="hidden" name="propertyId" value={propertyId} /><input type="hidden" name="unitId" value={unitId} /></> : <>
         <div className="field"><label htmlFor="propertyId">Property</label><select id="propertyId" name="propertyId" required value={propertyId} disabled={Boolean(reservationId)} onChange={(event) => { setPropertyId(event.target.value); setUnitId(""); }}><option value="" disabled>Select property</option>{properties.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{reservationId ? <input type="hidden" name="propertyId" value={propertyId} /> : null}</div>
         <div className="field"><label htmlFor="unitId">Unit</label><select id="unitId" name="unitId" required value={unitId} onChange={(event) => setUnitId(event.target.value)}><option value="" disabled>{property ? "Select unit" : "Choose a property first"}</option>{property?.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.code} (sleeps {unit.maxOccupancy})</option>)}</select>{property && !property.units.length ? <small className="field-error">This property has no active units. Add one under Properties first.</small> : null}</div>
+        </>}
         <div className="field"><label htmlFor="checkIn">Check-in</label><input id="checkIn" name="checkIn" type="date" required value={checkIn} disabled={lockedStatus === "checked_in"} onChange={(event) => setCheckIn(event.target.value)} />{lockedStatus === "checked_in" ? <input type="hidden" name="checkIn" value={checkIn} /> : null}</div>
         <div className="field"><label htmlFor="checkOut">Check-out</label><input id="checkOut" name="checkOut" type="date" required min={checkIn || undefined} value={checkOut} onChange={(event) => setCheckOut(event.target.value)} /><small className="muted">{stayNights ? `${stayNights} night${stayNights === 1 ? "" : "s"}` : "Choose dates"}</small></div>
         <div className="field"><label htmlFor="adults">Adults</label><input id="adults" name="adults" type="number" min={1} max={50} required defaultValue={initial.adults} /></div>
         <div className="field"><label htmlFor="children">Children</label><input id="children" name="children" type="number" min={0} max={50} defaultValue={initial.children} /></div>
         <div className="field full" aria-live="polite">
-          {checking ? <small className="muted">Checking availability…</small> : conflicts ? (blocking || conflicts.imported.length ? <div className="conflict-box"><strong>{blocking ? "Not available" : "Overlaps imported channel availability"}</strong><ul>{conflicts.reservations.map((row) => <li key={row.reference}>Reservation {row.reference}: {row.checkIn} → {row.checkOut}</li>)}{conflicts.blocks.map((row) => <li key={row.startsOn + row.reason}>Blocked ({row.reason}): {row.startsOn} → {row.endsOn}</li>)}{conflicts.imported.map((row) => <li key={row.startsOn + (row.summary ?? "")}>Imported: {row.summary || "Unavailable"} {row.startsOn} → {row.endsOn}</li>)}</ul>{!blocking ? <label className="checkbox-row" style={{ marginTop: 10 }}><input type="checkbox" name="allowImportedOverlap" /><span>This is the imported channel booking (record it here without double-counting)</span></label> : null}</div> : <div className="conflict-box ok">Available for these dates.</div>) : null}
+          {checking ? <small className="muted">Checking availability…</small> : conflicts ? (blocking || conflicts.imported.length ? <div className="conflict-box"><strong>{blocking ? "Not available" : "These dates are already closed on a portal calendar"}</strong><ul>{conflicts.reservations.map((row) => <li key={row.reference}>Reservation {row.reference}: {row.checkIn} → {row.checkOut}</li>)}{conflicts.blocks.map((row) => <li key={row.startsOn + row.reason}>Blocked ({row.reason}): {row.startsOn} → {row.endsOn}</li>)}{conflicts.imported.map((row) => <li key={row.startsOn + (row.summary ?? "")}>Imported: {row.summary || "Unavailable"} {row.startsOn} → {row.endsOn}</li>)}</ul>{!blocking ? <label className="checkbox-row" style={{ marginTop: 10 }}><input type="checkbox" name="allowImportedOverlap" /><span>This is that portal booking (record its guest and payment here)</span></label> : null}</div> : <div className="conflict-box ok">Available for these dates.</div>) : null}
         </div>
       </div>
     </section>
@@ -98,18 +102,18 @@ export function ReservationForm({ properties, initial, reservationId, enquiryId,
     </section>
 
     <section className="form-section">
-      <h2>Booking details</h2><p>Amounts are in {property?.currency ?? "the property currency"}.</p>
+      <h2>Booking details</h2><p>Amounts are in {property?.currency ?? "INR"}.</p>
       <div className="form-grid">
         {lockedStatus ? null : <div className="field"><label htmlFor="status">Status</label><select id="status" name="status" defaultValue={initial.status || "confirmed"}><option value="confirmed">Confirmed</option><option value="tentative">Tentative (hold)</option></select></div>}
         <div className="field"><label htmlFor="source">Source</label><select id="source" name="source" defaultValue={initial.source || "direct"}>{Object.entries(reservationSources).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
-        <div className="field"><label htmlFor="externalReference">Channel / external reference</label><input id="externalReference" name="externalReference" maxLength={120} defaultValue={initial.externalReference} placeholder="e.g. HMABC123" /></div>
+        <div className="field"><label htmlFor="externalReference">Portal booking code (optional)</label><input id="externalReference" name="externalReference" maxLength={120} defaultValue={initial.externalReference} placeholder="e.g. HMABC123" /></div>
         <div className="field"><label htmlFor="totalAmount">Total amount</label><input id="totalAmount" name="totalAmount" type="number" min={0} step="0.01" required value={total} onChange={(event) => setTotal(event.target.value)} /><small className="muted">{perNight ? `≈ ${perNight.toFixed(2)} per night` : "Total for the whole stay"}</small></div>
-        <div className="field"><label htmlFor="paymentDueOn">Balance due by (optional)</label><input id="paymentDueOn" name="paymentDueOn" type="date" defaultValue={initial.paymentDueOn} /><small className="muted">Creates a payment reminder while a balance remains.</small></div>
+        <div className="field"><label htmlFor="paymentDueOn">Balance due by (optional)</label><input id="paymentDueOn" name="paymentDueOn" type="date" defaultValue={initial.paymentDueOn} /><small className="muted">Shown as overdue under Earnings if still unpaid by then.</small></div>
         <div className="field full"><label htmlFor="specialRequests">Guest requests</label><textarea id="specialRequests" name="specialRequests" maxLength={4000} defaultValue={initial.specialRequests} /></div>
-        <div className="field full"><label htmlFor="internalNotes">Internal notes (staff only)</label><textarea id="internalNotes" name="internalNotes" maxLength={4000} defaultValue={initial.internalNotes} /></div>
+        <div className="field full"><label htmlFor="internalNotes">Private notes</label><textarea id="internalNotes" name="internalNotes" maxLength={4000} defaultValue={initial.internalNotes} /></div>
       </div>
     </section>
-    {error ? <p className="field-error" role="alert" style={{ padding: "0 24px 12px", fontSize: 13 }}>{error}</p> : null}
-    <div className="form-actions"><Link className="button button-secondary" href={reservationId ? `/reservations/${reservationId}` : "/reservations"}>Cancel</Link><button className="button button-primary" disabled={pending || blocking}>{pending ? "Saving…" : reservationId ? "Save changes" : "Create reservation"}</button></div>
+    {error ? <p className="form-feedback danger-text" role="alert">{error}</p> : null}
+    <div className="form-actions"><Link className="button button-secondary" href={reservationId ? `/reservations/${reservationId}` : "/reservations"}>Cancel</Link><button className="button button-primary" disabled={pending || blocking}>{pending ? "Saving…" : reservationId ? "Save changes" : "Save booking"}</button></div>
   </form>;
 }

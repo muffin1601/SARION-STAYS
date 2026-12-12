@@ -22,7 +22,7 @@ export function GuestForm({ id, initial, readOnly }: { id?: string; initial?: Gu
     });
   };
   return <form className="form-shell card" onSubmit={(event) => { event.preventDefault(); submit(event.currentTarget); }}>
-    <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0 }}>
+    <fieldset className="form-fieldset" disabled={readOnly}>
       <section className="form-section"><h2>Contact</h2><p>Phone or email lets the team reach the guest before arrival.</p><div className="form-grid">
         <div className="field full"><label htmlFor="fullName">Full name</label><input id="fullName" name="fullName" required maxLength={160} defaultValue={value("fullName")} placeholder="As on ID" autoComplete="off" /></div>
         <div className="field"><label htmlFor="phone">Phone</label><input id="phone" name="phone" type="tel" maxLength={40} defaultValue={value("phone")} placeholder="+91 98xxx xxxxx" /></div>
@@ -35,7 +35,7 @@ export function GuestForm({ id, initial, readOnly }: { id?: string; initial?: Gu
         <div className="field"><label htmlFor="idType">ID type</label><select id="idType" name="idType" defaultValue={value("idType")}><option value="">Not recorded</option><option value="aadhaar">Aadhaar</option><option value="passport">Passport</option><option value="driving_licence">Driving licence</option><option value="voter_id">Voter ID</option><option value="other">Other</option></select></div>
         <div className="field"><label htmlFor="idNumber">ID number</label><input id="idNumber" name="idNumber" maxLength={80} defaultValue={value("idNumber")} autoComplete="off" /></div>
         <div className="field"><label htmlFor="dateOfBirth">Date of birth</label><input id="dateOfBirth" name="dateOfBirth" type="date" defaultValue={value("dateOfBirth")} /></div>
-        <div className="field" style={{ justifyContent: "flex-end", gap: 10 }}><label className="checkbox-row"><input type="checkbox" name="isVip" defaultChecked={initial?.isVip} /><span>VIP guest</span></label><label className="checkbox-row"><input type="checkbox" name="marketingOptIn" defaultChecked={initial?.marketingOptIn} /><span>Agreed to receive offers</span></label></div>
+        <div className="field end"><label className="checkbox-row"><input type="checkbox" name="isVip" defaultChecked={initial?.isVip} /><span>VIP guest</span></label><label className="checkbox-row"><input type="checkbox" name="marketingOptIn" defaultChecked={initial?.marketingOptIn} /><span>Agreed to receive offers</span></label></div>
         <div className="field full"><label htmlFor="notes">Notes</label><textarea id="notes" name="notes" maxLength={4000} defaultValue={value("notes")} placeholder="Preferences, allergies, previous feedback…" /></div>
       </div></section>
     </fieldset>

@@ -35,12 +35,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const maxSourceRevenue = Math.max(...data.bySource.map((row) => row.metrics.roomRevenueMinor), 0);
   const maxMethod = Math.max(...data.payments.byMethod.map((row) => row.amountMinor), 0);
   return <>{header}
-    <form className="toolbar"><label className="field" style={{ flexDirection: "row", alignItems: "center" }}><span className="muted">From</span><input className="select" type="date" name="from" defaultValue={from} /></label><label className="field" style={{ flexDirection: "row", alignItems: "center" }}><span className="muted">To</span><input className="select" type="date" name="to" defaultValue={toInclusive} /></label>
+    <form className="toolbar"><label className="toolbar-field"><span>From</span><input className="select" type="date" name="from" defaultValue={from} /></label><label className="toolbar-field"><span>To</span><input className="select" type="date" name="to" defaultValue={toInclusive} /></label>
       {data.properties.length > 1 ? <select className="select" name="property" defaultValue={params.property || ""} aria-label="Property"><option value="">All properties</option>{data.properties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}</select> : null}
       <button className="button button-secondary">Apply</button><a className="button button-ghost" href={`/api/reports/export?${new URLSearchParams({ from, to: toInclusive, ...(params.property ? { property: params.property } : {}) })}`}>Export CSV</a></form>
     <nav className="segmented" aria-label="Period presets">{presets.map(([label, start, end]) => <Link key={label} href={query(start, end)} className={from === start && toInclusive === end ? "active" : undefined}>{label}</Link>)}</nav>
     {data.mixedCurrencies ? <div className="setup-banner"><div><strong>Multiple currencies</strong><p>Reservations in this period use more than one currency; totals add raw amounts. Filter by property for exact figures.</p></div></div> : null}
-    <p className="muted" style={{ margin: "0 0 12px" }}>{formatDate(from)} – {formatDate(toInclusive)} · {data.totalUnits} active unit{data.totalUnits === 1 ? "" : "s"}</p>
+    <p className="muted section-note">{formatDate(from)} – {formatDate(toInclusive)} · {data.totalUnits} active unit{data.totalUnits === 1 ? "" : "s"}</p>
     <section className="kpi-grid" aria-label="Key figures">
       <article className="card kpi"><span>Occupancy</span><strong>{percent(m.occupancy)}</strong><small>{m.soldNights} of {m.availableNights} unit-nights</small></article>
       <article className="card kpi"><span>Room revenue</span><strong>{formatMoney(m.roomRevenueMinor, currency)}</strong><small>Accrued for nights in period</small></article>
@@ -51,16 +51,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <article className="card kpi"><span>Collected (net)</span><strong>{formatMoney(data.payments.netMinor, currency)}</strong><small>{formatMoney(data.payments.refundedMinor, currency)} refunded</small></article>
     </section>
     <div className="ops-grid">
-      <section className="card table-card"><div className="panel" style={{ paddingBottom: 6 }}><h2>By property</h2></div><div className="table-scroll"><table className="data-table"><thead><tr><th>Property</th><th className="num">Occupancy</th><th className="num">Nights</th><th className="num">ADR</th><th>Revenue</th></tr></thead><tbody>
+      <section className="card table-card"><div className="panel tight"><h2>By property</h2></div><div className="table-scroll"><table className="data-table"><thead><tr><th>Property</th><th className="num">Occupancy</th><th className="num">Nights</th><th className="num">ADR</th><th>Revenue</th></tr></thead><tbody>
         {data.byProperty.map((row) => <tr key={row.group}><td>{row.label}</td><td className="num">{percent(row.metrics.occupancy)}</td><td className="num">{row.metrics.soldNights}</td><td className="num">{formatMoney(row.metrics.adrMinor, currency)}</td><td><Bar value={row.metrics.roomRevenueMinor} max={maxPropertyRevenue} label={formatMoney(row.metrics.roomRevenueMinor, currency)} /></td></tr>)}
       </tbody></table></div></section>
       <div className="ops-stack">
-        <section className="card table-card"><div className="panel" style={{ paddingBottom: 6 }}><h2>By source</h2></div>{data.bySource.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Source</th><th className="num">Stays</th><th>Revenue</th></tr></thead><tbody>
+        <section className="card table-card"><div className="panel tight"><h2>By source</h2></div>{data.bySource.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Source</th><th className="num">Stays</th><th>Revenue</th></tr></thead><tbody>
           {data.bySource.map((row) => <tr key={row.group}><td>{row.label}{row.metrics.cancellations ? <span className="sub">{row.metrics.cancellations} cancelled</span> : null}</td><td className="num">{row.metrics.reservations}</td><td><Bar value={row.metrics.roomRevenueMinor} max={maxSourceRevenue} label={formatMoney(row.metrics.roomRevenueMinor, currency)} /></td></tr>)}
-        </tbody></table></div> : <p className="muted" style={{ padding: "0 20px 20px" }}>No reservations in this period.</p>}</section>
-        <section className="card table-card"><div className="panel" style={{ paddingBottom: 6 }}><h2>Collections by method</h2></div>{data.payments.byMethod.length ? <div className="table-scroll"><table className="data-table"><tbody>
+        </tbody></table></div> : <p className="empty-inline panel">No reservations in this period.</p>}</section>
+        <section className="card table-card"><div className="panel tight"><h2>Collections by method</h2></div>{data.payments.byMethod.length ? <div className="table-scroll"><table className="data-table"><tbody>
           {data.payments.byMethod.map((row) => <tr key={row.method}><td>{paymentMethods[row.method] ?? row.method}</td><td><Bar value={row.amountMinor} max={maxMethod} label={formatMoney(row.amountMinor, currency)} /></td></tr>)}
-        </tbody></table></div> : <p className="muted" style={{ padding: "0 20px 20px" }}>No payments recorded in this period.</p>}</section>
+        </tbody></table></div> : <p className="empty-inline panel">No payments recorded in this period.</p>}</section>
       </div>
     </div>
   </>;
