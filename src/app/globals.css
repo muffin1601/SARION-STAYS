@@ -574,7 +574,7 @@ details.add-details > .details-body { border: 1px solid var(--line); border-radi
 .field.full, .form-grid > .full { grid-column: 1 / -1; }
 .field.end { justify-content: flex-end; gap: 10px; }
 .field > label, .field > span:first-child { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
-.field > label:has(+ input[required])::after, .field > label:has(+ select[required])::after, .field > label:has(+ textarea[required])::after { content: " *"; color: var(--danger); font-weight: 600; }
+.field > label:has(+ input[required])::after, .field > label:has(+ .password-input > input[required])::after, .field > label:has(+ select[required])::after, .field > label:has(+ textarea[required])::after { content: " *"; color: var(--danger); font-weight: 600; }
 .field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .field select, .field textarea { width: 100%; min-height: var(--control-h); border: 1px solid var(--line-strong); border-radius: var(--radius); background-color: var(--surface); padding: 8px 12px; outline: 0; color: var(--ink); transition: border-color var(--fast), box-shadow var(--fast), background-color var(--fast); }
 .field input[type="file"] { padding: 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--surface-muted); width: 100%; }
 .field textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
